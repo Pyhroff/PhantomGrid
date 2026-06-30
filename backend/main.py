@@ -3,7 +3,8 @@ import json
 from datetime import datetime
 from uuid import uuid4
 
-from fastapi import FastAPI
+from typing import Optional
+from fastapi import FastAPI, Query
 from sqlalchemy import inspect, text
 
 from database import engine
@@ -74,10 +75,75 @@ def _migrate_profile_columns():
 _migrate_audit_columns()
 _migrate_profile_columns()
 
+
+_SEED_SAMPLES = [
+    {"decoy_tap_count": 0, "amount_hesitations": 0, "bene_dwell_ms": 600,
+     "amount_iki": [110, 95, 105], "pin_vector": [118, 92, 107, 85, 99]},
+    {"decoy_tap_count": 0, "amount_hesitations": 0, "bene_dwell_ms": 622,
+     "amount_iki": [108, 98, 102], "pin_vector": [122, 88, 110, 82, 102]},
+    {"decoy_tap_count": 0, "amount_hesitations": 1, "bene_dwell_ms": 578,
+     "amount_iki": [115, 92, 108], "pin_vector": [115, 95, 104, 88, 96]},
+    {"decoy_tap_count": 0, "amount_hesitations": 0, "bene_dwell_ms": 611,
+     "amount_iki": [112, 96, 106], "pin_vector": [120, 90, 108, 86, 100]},
+    {"decoy_tap_count": 1, "amount_hesitations": 0, "bene_dwell_ms": 593,
+     "amount_iki": [109, 94, 107], "pin_vector": [116, 93, 105, 87, 98]},
+]
+
+
+def _seed_user(user_id: str):
+    """Pre-enroll a user with a synthetic legitimate baseline if not already enrolled."""
+    db = SessionLocal()
+    existing = db.query(database_models.UserProfile).filter(
+        database_models.UserProfile.user_id == user_id
+    ).first()
+    if existing:
+        db.close()
+        return
+    l1_vecs, l2_vecs, pin_vecs = [], [], []
+    for s in _SEED_SAMPLES:
+        avg_iki = sum(s["amount_iki"]) / len(s["amount_iki"])
+        l1_vecs.append([s["decoy_tap_count"], s["amount_hesitations"]])
+        l2_vecs.append([s["bene_dwell_ms"], avg_iki])
+        pin_vecs.append(s["pin_vector"])
+    profile = database_models.UserProfile(
+        user_id=user_id,
+        layer1_vectors=json.dumps(l1_vecs),
+        layer2_vectors=json.dumps(l2_vecs),
+        pin_vectors=json.dumps(pin_vecs),
+    )
+    db.add(profile)
+    db.commit()
+    db.close()
+    print(f"[PhantomGrid] {user_id} seeded successfully")
+
+
+# Seed demo_user and legit_user with synthetic baseline for live API testing.
+# arjun_4821 is NOT seeded here — must be enrolled via bank UI (Nexa_bank_demoUI.html?enroll=true)
+# so real PIN rhythm and bene_dwell signals build the actual baseline.
+for _uid in ("demo_user", "legit_user"):
+    _seed_user(_uid)
+
 print(
     inspect(engine).get_table_names()
 )
    
+@app.post("/reset_user")
+def reset_user(user_id: str = Query(...)):
+    """Delete a user's enrollment profile so they can re-enroll from scratch.
+    Called by the bank UI when starting a fresh ?enroll=true session."""
+    db = SessionLocal()
+    profile = db.query(database_models.UserProfile).filter(
+        database_models.UserProfile.user_id == user_id
+    ).first()
+    deleted = False
+    if profile:
+        db.delete(profile)
+        db.commit()
+        deleted = True
+    db.close()
+    return {"user_id": user_id, "reset": deleted}
+
+
 #Enrollment Endpoint
 @app.post("/enroll")
 def enroll(
@@ -86,9 +152,10 @@ def enroll(
 
     db = SessionLocal()
 
+    # Guard against empty amount_iki (e.g. a 1-digit amount produces no intervals).
     avg_amount_iki = (
-        sum(data.amount_iki)
-        / len(data.amount_iki)
+        sum(data.amount_iki) / len(data.amount_iki)
+        if data.amount_iki else 0.0
     )
 
     layer1_vector = [
@@ -253,9 +320,10 @@ def verify(
         }
 
     # Current Layer 2 feature
+    # Guard against empty amount_iki (e.g. a 1-digit amount produces no intervals).
     avg_amount_iki = (
-        sum(data.amount_iki)
-        / len(data.amount_iki)
+        sum(data.amount_iki) / len(data.amount_iki)
+        if data.amount_iki else 0.0
     )
 
     # --------------------
@@ -703,20 +771,14 @@ def audit_verify():
 
 
 @app.get("/logs")
-def get_logs():
+def get_logs(user_id: Optional[str] = Query(default=None)):
 
     db = SessionLocal()
 
-    logs = (
-        db.query(
-            database_models.SessionLog
-        )
-        .order_by(
-            database_models.SessionLog.timestamp.desc()
-        )
-        .limit(10)
-        .all()
-    )
+    q = db.query(database_models.SessionLog)
+    if user_id:
+        q = q.filter(database_models.SessionLog.user_id == user_id)
+    logs = q.order_by(database_models.SessionLog.timestamp.desc()).limit(20).all()
 
     result = []
 
