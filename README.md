@@ -44,7 +44,7 @@ An attacker with stolen credentials, a cloned OTP, and even the correct PIN **st
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│           Browser — NexaBank Portal (Madapati Jyoti Radithya)    │
+│           Browser — NexaBank Portal (Madapati Jyothiradithya)    │
 │  capture.js: onDecoyTap · onBeneDwell · onAmountKey · onPinKey   │
 │  Sends ONE behavioural JSON package per transaction              │
 └─────────────────────────────┬────────────────────────────────────┘
@@ -76,9 +76,9 @@ An attacker with stolen credentials, a cloned OTP, and even the correct PIN **st
                                │  GET /logs (polls every 2s)
                                ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│              Analyst Dashboard — Real-Time Monitoring                        │
-│  Live gauge · Layer bars · WHY THIS DECISION panel              │
-│  OTP toast · BLOCK alert + beep · 🛡 Audit verified badge       │
+│              Analyst Dashboard — Real-Time Monitoring             │
+│  Live gauge · Layer bars · WHY THIS DECISION panel               │
+│  OTP toast · BLOCK alert + beep · 🛡 Audit verified badge       |
 │  Baseline maturity indicator · Session log table                 │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -276,8 +276,6 @@ Application startup complete.
 
 Swagger UI (interactive API docs): `http://127.0.0.1:8000/docs`
 
-> **Live deployment:** `https://phantomgrid-production.up.railway.app/docs`
-
 ### Terminal 2 — Start the Dashboard Server
 
 ```bash
@@ -473,7 +471,7 @@ The demo video (`Demo Video PhantomGrid.mp4`) is included in this submission ZIP
 4. Tamper-evident audit chain — single row edit detected, chain invalidated
 5. Full integration test suite — **8/8 passed** against live backend
 
-🌐 **Live API:** [https://phantomgrid-production.up.railway.app](https://phantomgrid-production.up.railway.app) · [Swagger UI](https://phantomgrid-production.up.railway.app/docs)
+🌐 **Run locally:** `uvicorn main:app --host 127.0.0.1 --port 8000` from `backend/`, then [Swagger UI](http://127.0.0.1:8000/docs)
 
 ---
 
@@ -498,7 +496,7 @@ PhantomGrid catches account takeovers **before money moves** — not after the t
 
 | Role | Name | Institute |
 |------|------|-----------|
-| Frontend — Behavioural Signal Capture | **Madapati Jyoti Radithya** | IIIT Kottayam |
+| Frontend — Behavioural Signal Capture | **Madapati Jyothiradithya** | IIIT Kottayam |
 | Backend — ML Engine + FastAPI | **Kontheti Sai Akhilesh** | IIIT Kottayam |
 | Dashboard + Tests + Threat Model + Security (Lead) | **Praising Y Harris Ratnam** | IIIT Kottayam |
 
