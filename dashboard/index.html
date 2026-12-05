@@ -650,23 +650,53 @@ function setStatus(level, msg) {
 // ── Session table ──────────────────────────────────────────────────────────
 function renderSessions(rows) {
   const tbody = document.getElementById('session-tbody');
+  tbody.textContent = '';
   if (!rows || !rows.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:24px">No sessions yet for this user.</td></tr>';
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 7;
+    td.style.color = 'var(--muted)';
+    td.style.textAlign = 'center';
+    td.style.padding = '24px';
+    td.textContent = 'No sessions yet for this user.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
     return;
   }
-  tbody.innerHTML = rows.map(s => {
-    const t   = new Date(s.timestamp).toLocaleTimeString();
-    const lvl = decisionToLevel(s.decision);
-    return `<tr>
-      <td>${t}</td>
-      <td style="color:var(--cyan)">${s.user_id || currentUser}</td>
-      <td>${Number(s.layer1_score).toFixed(1)}</td>
-      <td>${Number(s.layer2_score).toFixed(1)}</td>
-      <td>${Number(s.layer3_score).toFixed(1)}</td>
-      <td style="font-weight:700;color:${scoreColour(s.composite_score)}">${Number(s.composite_score).toFixed(1)}</td>
-      <td><span class="badge ${badgeClass(s.decision)}">${(s.decision||'').toUpperCase()}</span></td>
-    </tr>`;
-  }).join('');
+  const allowedBadges = new Set(['allow', 'otp', 'block', 'badge-allow', 'badge-otp', 'badge-block']);
+  rows.forEach(s => {
+    const tr = document.createElement('tr');
+    const tdTime = document.createElement('td');
+    tdTime.textContent = new Date(s.timestamp).toLocaleTimeString();
+
+    const tdUser = document.createElement('td');
+    tdUser.style.color = 'var(--cyan)';
+    tdUser.textContent = String(s.user_id || currentUser || '');
+
+    const tdL1 = document.createElement('td');
+    tdL1.textContent = Number(s.layer1_score).toFixed(1);
+
+    const tdL2 = document.createElement('td');
+    tdL2.textContent = Number(s.layer2_score).toFixed(1);
+
+    const tdL3 = document.createElement('td');
+    tdL3.textContent = Number(s.layer3_score).toFixed(1);
+
+    const tdComp = document.createElement('td');
+    tdComp.style.fontWeight = '700';
+    tdComp.style.color = scoreColour(s.composite_score);
+    tdComp.textContent = Number(s.composite_score).toFixed(1);
+
+    const tdDec = document.createElement('td');
+    const span = document.createElement('span');
+    const rawCls = String(badgeClass(s.decision) || '');
+    span.className = 'badge ' + (allowedBadges.has(rawCls) ? rawCls : '');
+    span.textContent = String(s.decision || '').toUpperCase();
+    tdDec.appendChild(span);
+
+    tr.append(tdTime, tdUser, tdL1, tdL2, tdL3, tdComp, tdDec);
+    tbody.appendChild(tr);
+  });
 }
 
 // ── Trend Chart ────────────────────────────────────────────────────────────

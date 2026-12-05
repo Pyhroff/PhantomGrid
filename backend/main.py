@@ -1,10 +1,13 @@
+import hmac
 import json
+import os
+import secrets
 
 from datetime import datetime
 from uuid import uuid4
 
 from typing import Optional
-from fastapi import FastAPI, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from sqlalchemy import inspect, text
 
 from database import engine
@@ -127,8 +130,25 @@ print(
     inspect(engine).get_table_names()
 )
    
+_API_KEY = os.environ.get("PHANTOMGRID_API_KEY") or secrets.token_urlsafe(32)
+
+
+def _require_admin_auth(
+    x_api_key: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
+) -> None:
+    """Require a valid API key / Bearer token for profile-mutating endpoints."""
+    if os.environ.get("PHANTOMGRID_DEV_ALLOW_UNAUTH") == "1":
+        return
+    token = x_api_key
+    if not token and authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    if not token or not hmac.compare_digest(token, _API_KEY):
+        raise HTTPException(status_code=401, detail="Authentication required for profile mutation")
+
+
 @app.post("/reset_user")
-def reset_user(user_id: str = Query(...)):
+def reset_user(user_id: str = Query(...), _auth: None = Depends(_require_admin_auth)):
     """Delete a user's enrollment profile so they can re-enroll from scratch.
     Called by the bank UI when starting a fresh ?enroll=true session."""
     db = SessionLocal()
@@ -147,7 +167,8 @@ def reset_user(user_id: str = Query(...)):
 #Enrollment Endpoint
 @app.post("/enroll")
 def enroll(
-    data: EnrollmentRequest
+    data: EnrollmentRequest,
+    _auth: None = Depends(_require_admin_auth),
 ):
 
     db = SessionLocal()
@@ -594,7 +615,7 @@ def _get_or_create_profile(db, user_id: str):
 # ── Layer enrollment ────────────────────────────────────────────────────────
 
 @app.post("/enroll/layer1")
-def enroll_layer1(data: EnrollL1Request):
+def enroll_layer1(data: EnrollL1Request, _auth: None = Depends(_require_admin_auth)):
     db = SessionLocal()
     profile = _get_or_create_profile(db, data.user_id)
     baseline = json.loads(profile.l1_baseline or "[]")
@@ -607,7 +628,7 @@ def enroll_layer1(data: EnrollL1Request):
 
 
 @app.post("/enroll/layer2")
-def enroll_layer2(data: EnrollL2Request):
+def enroll_layer2(data: EnrollL2Request, _auth: None = Depends(_require_admin_auth)):
     db = SessionLocal()
     profile = _get_or_create_profile(db, data.user_id)
     baseline = json.loads(profile.l2_baseline or "[]")
@@ -620,7 +641,7 @@ def enroll_layer2(data: EnrollL2Request):
 
 
 @app.post("/enroll/layer3")
-def enroll_layer3(data: EnrollL3Request):
+def enroll_layer3(data: EnrollL3Request, _auth: None = Depends(_require_admin_auth)):
     db = SessionLocal()
     profile = _get_or_create_profile(db, data.user_id)
     baseline = json.loads(profile.l3_baseline or "[]")
