@@ -1,0 +1,4 @@
+# Keep the two standalone demo pages out of GitHub's language statistics so the
+# repository is labelled by the engine (Python), not by its demo UI.
+frontend/Nexa_bank_demoUI.html linguist-detectable=false
+frontend/keystroke_test.html linguist-detectable=false
