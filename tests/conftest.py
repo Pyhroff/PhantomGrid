@@ -8,6 +8,7 @@ natural variance; identical samples degenerate the IsolationForest.
 
 import pytest
 import requests
+import secrets
 import subprocess
 import tempfile
 import time
@@ -19,6 +20,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 BASE_URL = os.getenv("PHANTOMGRID_TEST_URL", "http://127.0.0.1:8000")
+API_KEY = os.getenv("PHANTOMGRID_API_KEY") or secrets.token_urlsafe(32)
 
 ENROLL_TIMEOUT = 30
 VERIFY_TIMEOUT = 30
@@ -62,7 +64,12 @@ def _start_local_backend():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tmp = tempfile.TemporaryDirectory(prefix="phantomgrid-test-")
-    env = {**os.environ, "SQLITE_PATH": os.path.join(tmp.name, "test.db")}
+    env = {
+        **os.environ,
+        "SQLITE_PATH": os.path.join(tmp.name, "test.db"),
+        "PHANTOMGRID_API_KEY": API_KEY,
+        "PHANTOMGRID_DEV_ALLOW_UNAUTH": "0",
+    }
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "main:app",
          "--host", "127.0.0.1", "--port", str(parsed.port or 8000)],
@@ -89,7 +96,7 @@ def require_backend():
                 break
             time.sleep(0.5)
         if not _api_online():
-            pytest.skip("Backend did not start (are the requirements installed?)")
+            pytest.fail("Backend did not start (are the requirements installed?)")
         yield
     finally:
         proc.terminate()
@@ -130,6 +137,7 @@ def enroll_user(user_id: str) -> None:
         r = requests.post(
             f"{BASE_URL}/enroll",
             json={"user_id": user_id, **s},
+            headers={"X-API-Key": API_KEY},
             timeout=ENROLL_TIMEOUT,
         )
         assert r.status_code == 200, f"/enroll failed ({r.status_code}): {r.text}"
